@@ -1,0 +1,16 @@
+# Dockerfile.worker
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+COPY requirements.worker.txt .
+RUN pip install --no-cache-dir -r requirements.worker.txt
+
+# Copy project files
+COPY . .
+
+# Unique ID per container instance
+ENV WORKER_ID=worker-default
+
+CMD ["python", "worker_v2.py"]

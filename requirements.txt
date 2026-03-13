@@ -1,0 +1,12 @@
+# JobFlow — Python Dependencies
+# Install everything:  pip install -r requirements.txt
+# API only:            pip install -r requirements.api.txt
+# Worker only:         pip install -r requirements.worker.txt
+
+# ── API (FastAPI + Redis) ──────────────────────────────
+fastapi==0.111.0
+uvicorn[standard]==0.30.1
+pydantic==2.7.1
+
+# ── Shared (API + Worker) ──────────────────────────────
+redis==5.0.4

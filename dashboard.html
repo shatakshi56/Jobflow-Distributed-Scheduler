@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>JobFlow Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07090f;
+  --surface:#0d1117;
+  --surface2:#111820;
+  --surface3:#151e2a;
+  --border:#1c2738;
+  --border2:#243347;
+  --blue:#3b8ef3;
+  --blue-dim:#1a3a6b;
+  --cyan:#00d4c8;
+  --cyan-dim:#003d3a;
+  --green:#22c55e;
+  --green-dim:#052b14;
+  --yellow:#f5a623;
+  --yellow-dim:#3b2700;
+  --red:#f43f5e;
+  --red-dim:#3b0a14;
+  --orange:#fb923c;
+  --orange-dim:#3b1500;
+  --purple:#a78bfa;
+  --text:#e2e8f0;
+  --text2:#7d94b0;
+  --text3:#3d5068;
+  --mono:'IBM Plex Mono',monospace;
+  --sans:'DM Sans',sans-serif;
+}
+html{font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+/* ── scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ── layout ── */
+.app{display:grid;grid-template-rows:52px 1fr;min-height:100vh}
+
+/* ── topbar ── */
+.topbar{
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;
+  position:sticky;top:0;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{
+  width:28px;height:28px;border-radius:6px;
+  background:linear-gradient(135deg,var(--blue),var(--cyan));
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;
+}
+.logo-text{font-family:var(--mono);font-weight:700;font-size:13px;letter-spacing:.5px}
+.logo-text span{color:var(--text3);font-weight:400}
+.topbar-right{display:flex;align-items:center;gap:16px}
+.conn-badge{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--mono);font-size:11px;color:var(--text3);
+}
+.conn-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.conn-dot.live{background:var(--green);box-shadow:0 0 8px var(--green)}
+.conn-dot.demo{background:var(--yellow);box-shadow:0 0 8px var(--yellow)}
+.conn-dot.dead{background:var(--red)}
+.poll-label{font-family:var(--mono);font-size:10px;color:var(--text3)}
+
+/* ── main area ── */
+.main{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+
+/* ── stat row ── */
+.stat-row{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.stat-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px 16px;
+  position:relative;overflow:hidden;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.stat-card.blue::before{background:var(--blue)}
+.stat-card.green::before{background:var(--green)}
+.stat-card.red::before{background:var(--red)}
+.stat-card.yellow::before{background:var(--yellow)}
+.stat-card.cyan::before{background:var(--cyan)}
+.stat-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:8px;text-transform:uppercase}
+.stat-value{font-family:var(--mono);font-size:28px;font-weight:700;line-height:1}
+.stat-card.blue .stat-value{color:var(--blue)}
+.stat-card.green .stat-value{color:var(--green)}
+.stat-card.red .stat-value{color:var(--red)}
+.stat-card.yellow .stat-value{color:var(--yellow)}
+.stat-card.cyan .stat-value{color:var(--cyan)}
+.stat-sub{font-size:11px;color:var(--text3);margin-top:6px}
+
+/* ── two-col ── */
+.two-col{display:grid;grid-template-columns:1fr 340px;gap:14px}
+
+/* ── worker grid ── */
+.worker-grid-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.panel-header{
+  padding:10px 16px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.panel-title{font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--text3);text-transform:uppercase}
+.worker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;padding:12px}
+
+.worker-card{
+  background:var(--surface2);
+  border:1px solid var(--border);
+  border-radius:7px;padding:12px 14px;
+  transition:all .25s;position:relative;overflow:hidden;
+}
+.worker-card.busy{
+  background:var(--surface3);
+  border-color:var(--blue-dim);
+  box-shadow:0 0 20px rgba(59,142,243,.07);
+}
+.worker-card.busy::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--blue),var(--cyan));
+}
+.worker-card.stopped{opacity:.4}
+.worker-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.worker-name{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text)}
+.worker-badge{
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:1px;
+  padding:2px 7px;border-radius:3px;
+}
+.worker-badge.idle{background:var(--green-dim);color:var(--green)}
+.worker-badge.busy{background:var(--blue-dim);color:var(--blue)}
+.worker-badge.stopped{background:var(--border);color:var(--text3)}
+.worker-job{font-size:11px;color:var(--text2);font-family:var(--mono);margin-bottom:6px;min-height:16px}
+.worker-hb{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.worker-bar{height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden}
+.worker-bar-fill{height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));border-radius:2px;animation:pulse-bar 1.5s ease-in-out infinite}
+@keyframes pulse-bar{0%,100%{opacity:.6}50%{opacity:1}}
+
+/* ── submit panel ── */
+.submit-panel{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.form-body{padding:14px}
+.form-row{margin-bottom:12px}
+.form-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:6px;display:block;text-transform:uppercase}
+select,input{
+  width:100%;background:var(--surface2);color:var(--text);
+  border:1px solid var(--border2);border-radius:5px;
+  padding:8px 10px;font-family:var(--mono);font-size:12px;
+  outline:none;transition:border-color .15s;
+}
+select:focus,input:focus{border-color:var(--blue)}
+.priority-btns{display:flex;gap:6px}
+.prio-btn{
+  flex:1;padding:7px 4px;border-radius:5px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--text3);cursor:pointer;
+  font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.5px;
+  transition:all .15s;text-align:center;
+}
+.prio-btn:hover{border-color:var(--border2);color:var(--text2)}
+.prio-btn.active-1{background:var(--border);color:#94a3b8;border-color:#374151}
+.prio-btn.active-2{background:var(--blue-dim);color:var(--blue);border-color:var(--blue)}
+.prio-btn.active-3{background:var(--yellow-dim);color:var(--yellow);border-color:var(--yellow)}
+.prio-btn.active-4{background:var(--red-dim);color:var(--red);border-color:var(--red)}
+.btn-row{display:flex;gap:8px;margin-top:4px}
+.btn{
+  padding:9px 16px;border-radius:5px;border:none;cursor:pointer;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.5px;
+  transition:opacity .15s;white-space:nowrap;
+}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-secondary{background:var(--surface3);color:var(--text2);border:1px solid var(--border2)}
+.submit-feedback{font-family:var(--mono);font-size:11px;padding:8px 10px;border-radius:5px;margin-top:10px}
+.submit-feedback.ok{background:var(--green-dim);color:var(--green)}
+.submit-feedback.err{background:var(--red-dim);color:var(--red)}
+
+/* ── job table ── */
+.job-table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.filter-bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border);overflow-x:auto}
+.filter-btn{
+  padding:4px 12px;border-radius:4px;border:1px solid var(--border);
+  background:transparent;color:var(--text3);cursor:pointer;
+  font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.5px;
+  white-space:nowrap;transition:all .15s;
+}
+.filter-btn.active{background:var(--blue-dim);color:var(--blue);border-color:var(--blue)}
+.filter-btn:hover:not(.active){color:var(--text2)}
+
+table{width:100%;border-collapse:collapse}
+thead th{
+  padding:9px 14px;text-align:left;
+  font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text3);
+  background:var(--surface2);position:sticky;top:0;z-index:1;
+  border-bottom:1px solid var(--border);text-transform:uppercase;white-space:nowrap;
+}
+tbody tr{border-bottom:1px solid var(--border);cursor:pointer;transition:background .1s}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.selected{background:var(--surface3)}
+td{padding:9px 14px;font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap}
+td.task-name{color:var(--text);font-weight:600}
+.table-scroll{max-height:420px;overflow-y:auto}
+
+/* ── status badges ── */
+.badge{
+  display:inline-block;padding:2px 8px;border-radius:3px;
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:1px;
+}
+.badge-PENDING  {background:var(--yellow-dim);color:var(--yellow)}
+.badge-RUNNING  {background:var(--blue-dim);color:var(--blue)}
+.badge-COMPLETED{background:var(--green-dim);color:var(--green)}
+.badge-FAILED   {background:var(--red-dim);color:var(--red)}
+.badge-RETRYING {background:var(--orange-dim);color:var(--orange)}
+.badge-CANCELLED{background:var(--border);color:var(--text3)}
+.badge-p1{background:var(--border);color:var(--text3)}
+.badge-p2{background:var(--blue-dim);color:var(--blue)}
+.badge-p3{background:var(--yellow-dim);color:var(--yellow)}
+.badge-p4{background:var(--red-dim);color:var(--red)}
+
+/* ── log drawer ── */
+.drawer-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:fade-in .15s ease;
+}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+.drawer{
+  background:var(--surface);border:1px solid var(--border2);
+  border-radius:12px 12px 0 0;width:100%;max-width:860px;
+  max-height:80vh;display:flex;flex-direction:column;
+  animation:slide-up .2s ease;
+}
+@keyframes slide-up{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.drawer-header{
+  padding:16px 20px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.drawer-title{font-weight:700;font-size:15px}
+.drawer-close{
+  background:var(--surface2);border:1px solid var(--border2);color:var(--text2);
+  padding:4px 12px;border-radius:5px;cursor:pointer;font-size:13px;
+}
+.drawer-body{padding:16px 20px;overflow-y:auto}
+.drawer-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.meta-cell{background:var(--surface2);border-radius:6px;padding:10px 14px}
+.meta-key{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:4px;text-transform:uppercase}
+.meta-val{font-family:var(--mono);font-size:12px;color:var(--text);word-break:break-all}
+.drawer-section{margin-bottom:14px}
+.drawer-section-title{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--text3);margin-bottom:8px;text-transform:uppercase}
+.result-box{background:#0a1218;border:1px solid var(--border);border-radius:6px;padding:12px;font-family:var(--mono);font-size:11px;color:var(--green);overflow-x:auto}
+.error-box{background:var(--red-dim);border:1px solid var(--red);border-radius:6px;padding:12px;font-family:var(--mono);font-size:11px;color:#fca5a5}
+.log-box{background:#060c12;border:1px solid var(--border);border-radius:6px;padding:12px;max-height:200px;overflow-y:auto}
+.log-line{font-family:var(--mono);font-size:11px;line-height:1.8;color:var(--text2)}
+.log-line.ok{color:var(--green)}
+.log-line.err{color:var(--red)}
+.log-line.warn{color:var(--yellow)}
+
+/* ── chart ── */
+.chart-row{display:grid;grid-template-columns:1fr 220px;gap:14px}
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.bar-chart{display:flex;align-items:flex-end;gap:3px;height:80px;margin-top:10px}
+.bar-group{display:flex;gap:1px;align-items:flex-end;flex:1}
+.bar{border-radius:2px 2px 0 0;min-width:4px;transition:height .3s ease}
+.bar.comp{background:var(--green)}
+.bar.fail{background:var(--red)}
+
+/* ── pie-style ring ── */
+.ring-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px 16px}
+.ring-svg{display:block;margin:0 auto}
+.ring-legend{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.ring-item{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--text2)}
+.ring-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+.ring-val{margin-left:auto;color:var(--text)}
+
+/* ── empty state ── */
+.empty{padding:40px;text-align:center;color:var(--text3);font-family:var(--mono);font-size:12px}
+
+/* ── animations ── */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.blinking{animation:blink 1.4s ease-in-out infinite}
+
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- topbar -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-mark">⚙</div>
+      <div class="logo-text">JOBFLOW <span>/ MONITOR</span></div>
+    </div>
+    <div class="topbar-right">
+      <span class="poll-label" id="last-poll">—</span>
+      <div class="conn-badge">
+        <div class="conn-dot demo" id="conn-dot"></div>
+        <span id="conn-label">connecting...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- main -->
+  <div class="main">
+    <!-- stat cards -->
+    <div class="stat-row">
+      <div class="stat-card yellow"><div class="stat-label">Queue Depth</div><div class="stat-value" id="s-queue">—</div><div class="stat-sub">waiting</div></div>
+      <div class="stat-card green"><div class="stat-label">Completed</div><div class="stat-value" id="s-completed">—</div><div class="stat-sub">all time</div></div>
+      <div class="stat-card red"><div class="stat-label">Failed</div><div class="stat-value" id="s-failed">—</div><div class="stat-sub">all time</div></div>
+      <div class="stat-card blue" style="--before:var(--orange)"><div class="stat-label">Retried</div><div class="stat-value" id="s-retried" style="color:var(--orange)">—</div><div class="stat-sub">attempts</div></div>
+      <div class="stat-card cyan"><div class="stat-label">Workers</div><div class="stat-value" id="s-workers">—</div><div class="stat-sub">active</div></div>
+    </div>
+
+    <!-- charts -->
+    <div class="chart-row">
+      <div class="chart-wrap">
+        <div class="panel-title">Throughput (last 30 polls)</div>
+        <div class="bar-chart" id="bar-chart"></div>
+      </div>
+      <div class="ring-wrap">
+        <div class="panel-title">Status Distribution</div>
+        <svg class="ring-svg" id="ring-svg" width="120" height="120" viewBox="0 0 120 120"></svg>
+        <div class="ring-legend" id="ring-legend"></div>
+      </div>
+    </div>
+
+    <!-- workers + submit -->
+    <div class="two-col">
+      <div class="worker-grid-wrap">
+        <div class="panel-header">
+          <span class="panel-title">Worker Pool</span>
+          <span class="panel-title" id="worker-count-label">0 workers</span>
+        </div>
+        <div class="worker-grid" id="worker-grid">
+          <div class="empty">No workers connected</div>
+        </div>
+      </div>
+
+      <div class="submit-panel">
+        <div class="panel-header"><span class="panel-title">Submit Job</span></div>
+        <div class="form-body">
+          <div class="form-row">
+            <label class="form-label">Task Type</label>
+            <select id="task-type">
+              <option value="send_email">send_email</option>
+              <option value="process_payment">process_payment</option>
+              <option value="generate_report">generate_report</option>
+              <option value="send_notification">send_notification</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label class="form-label">Priority</label>
+            <div class="priority-btns">
+              <button class="prio-btn" data-p="1">LOW</button>
+              <button class="prio-btn active-2" data-p="2">NORMAL</button>
+              <button class="prio-btn" data-p="3">HIGH</button>
+              <button class="prio-btn" data-p="4">CRITICAL</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-submit">+ Submit</button>
+            <button class="btn btn-secondary" id="btn-batch">Batch × 5</button>
+          </div>
+          <div id="submit-feedback" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- job table -->
+    <div class="job-table-wrap">
+      <div class="panel-header">
+        <span class="panel-title">Jobs</span>
+        <span class="panel-title" id="job-count-label">—</span>
+      </div>
+      <div class="filter-bar" id="filter-bar">
+        <button class="filter-btn active" data-f="ALL">ALL</button>
+        <button class="filter-btn" data-f="RUNNING">RUNNING</button>
+        <button class="filter-btn" data-f="PENDING">PENDING</button>
+        <button class="filter-btn" data-f="COMPLETED">COMPLETED</button>
+        <button class="filter-btn" data-f="FAILED">FAILED</button>
+        <button class="filter-btn" data-f="RETRYING">RETRYING</button>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Job ID</th><th>Task Type</th><th>Status</th>
+              <th>Priority</th><th>Retries</th><th>Worker</th><th>Elapsed</th>
+            </tr>
+          </thead>
+          <tbody id="job-tbody"></tbody>
+        </table>
+        <div class="empty" id="job-empty" style="display:none">No jobs found</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- log drawer -->
+<div class="drawer-overlay" id="drawer-overlay" style="display:none" onclick="closeDrawer(event)">
+  <div class="drawer" onclick="event.stopPropagation()">
+    <div class="drawer-header">
+      <div class="drawer-title" id="drawer-title">Job Detail</div>
+      <button class="drawer-close" onclick="document.getElementById('drawer-overlay').style.display='none'">✕ Close</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </div>
+</div>
+
+<script>
+// ─── Config ────────────────────────────────────────────────────────────────────
+const API       = window.VITE_API_URL || 'http://localhost:8000';
+const POLL_MS   = 2500;
+const PRIO_LABEL = {1:'LOW',2:'NORMAL',3:'HIGH',4:'CRITICAL'};
+const TASK_ICON  = {send_email:'✉',process_payment:'💳',generate_report:'📊',send_notification:'🔔'};
+const PRESETS = {
+  send_email:        {to:'user@example.com',subject:'Hello from JobFlow'},
+  process_payment:   {amount:99.99,card:'****4242',currency:'USD'},
+  generate_report:   {report_type:'monthly_sales',rows:5000},
+  send_notification: {user_id:'usr_abc123',platform:'ios',message:'Your order shipped!'},
+};
+
+// ─── State ─────────────────────────────────────────────────────────────────────
+let allJobs       = [];
+let statusFilter  = 'ALL';
+let selectedPrio  = 2;
+let history       = [];   // [{comp, fail}]
+let isMock        = false;
+let selectedJobId = null;
+
+// ─── Mock data ─────────────────────────────────────────────────────────────────
+function buildMock() {
+  const now = Date.now()/1000;
+  const types   = ['send_email','process_payment','generate_report','send_notification'];
+  const statuses= ['PENDING','RUNNING','COMPLETED','COMPLETED','COMPLETED','FAILED','RETRYING'];
+  const jobs = Array.from({length:28},(_,i)=>({
+    job_id:`mock-${String(i).padStart(4,'0')}-${Math.random().toString(36).slice(2,6)}`,
+    task_type:types[i%4],status:statuses[i%7],priority:[1,2,2,3,3,4][i%6],
+    retries:i%5===0?1:0,max_retries:3,
+    created_at:now-(28-i)*40,started_at:now-(28-i)*35,
+    finished_at:i%7<5?now-(28-i)*10:null,
+    worker_id:`worker-${(i%3)+1}`,result:i%7<4?{status:'ok'}:null,
+    error:i%7===5?'Connection refused (simulated)':'',
+    logs:[
+      `[${new Date((now-300+i*5)*1000).toLocaleTimeString()}] Enqueued (priority=${PRIO_LABEL[[1,2,2,3,3,4][i%6]]})`,
+      `[${new Date((now-280+i*5)*1000).toLocaleTimeString()}] Picked up by worker-${(i%3)+1}`,
+      i%7<5?`[${new Date((now-260+i*5)*1000).toLocaleTimeString()}] Completed in ${(Math.random()*2+0.3).toFixed(2)}s`
+           :`[${new Date((now-260+i*5)*1000).toLocaleTimeString()}] ERROR: simulated failure`,
+    ],
+  }));
+  return {
+    jobs,
+    stats:{submitted:52,completed:41,failed:5,retried:9,queue_depth:3},
+    workers:{
+      'worker-1':{status:'running:mock-0001',task_type:'process_payment',ts:now-1},
+      'worker-2':{status:'idle',task_type:null,ts:now-2},
+      'worker-3':{status:'running:mock-0007',task_type:'send_email',ts:now-0.5},
+    },
+  };
+}
+
+// ─── Fetch ─────────────────────────────────────────────────────────────────────
+async function fetchAll() {
+  try {
+    const [jr,sr,wr] = await Promise.all([
+      fetch(`${API}/jobs?limit=100`),
+      fetch(`${API}/stats`),
+      fetch(`${API}/workers`),
+    ]);
+    if (!jr.ok) throw new Error('api');
+    const [jd,sd,wd] = await Promise.all([jr.json(),sr.json(),wr.json()]);
+    isMock = false;
+    return {jobs:jd.jobs||[],stats:sd,workers:wd.workers||{}};
+  } catch {
+    isMock = true;
+    return buildMock();
+  }
+}
+
+// ─── Throughput history ────────────────────────────────────────────────────────
+let prevCompleted = null, prevFailed = null;
+function pushHistory(stats) {
+  const comp = stats.completed||0, fail = stats.failed||0;
+  const dc = prevCompleted!=null ? Math.max(0,comp-prevCompleted) : 0;
+  const df = prevFailed   !=null ? Math.max(0,fail-prevFailed)    : 0;
+  prevCompleted = comp; prevFailed = fail;
+  history.push({comp:dc,fail:df});
+  if (history.length > 30) history.shift();
+}
+
+// ─── Render helpers ────────────────────────────────────────────────────────────
+function badge(status) {
+  return `<span class="badge badge-${status}">${status}</span>`;
+}
+function prioBadge(p) {
+  return `<span class="badge badge-p${p}">${PRIO_LABEL[p]}</span>`;
+}
+function elapsed(job) {
+  if (!job.finished_at || !job.started_at) return job.started_at ? 'running…' : '—';
+  return `${(job.finished_at - job.started_at).toFixed(1)}s`;
+}
+
+// ─── Render stats ──────────────────────────────────────────────────────────────
+function renderStats(stats, workerCount) {
+  document.getElementById('s-queue').textContent     = stats.queue_depth ?? '0';
+  document.getElementById('s-completed').textContent = stats.completed   ?? '0';
+  document.getElementById('s-failed').textContent    = stats.failed      ?? '0';
+  document.getElementById('s-retried').textContent   = stats.retried     ?? '0';
+  document.getElementById('s-workers').textContent   = workerCount;
+}
+
+// ─── Render bar chart ──────────────────────────────────────────────────────────
+function renderBarChart() {
+  const el = document.getElementById('bar-chart');
+  if (!history.length) { el.innerHTML=''; return; }
+  const maxVal = Math.max(...history.map(h=>h.comp+h.fail), 1);
+  el.innerHTML = history.map(h => {
+    const ch = Math.round((h.comp/maxVal)*80);
+    const fh = Math.round((h.fail/maxVal)*80);
+    return `<div class="bar-group">
+      <div class="bar comp" style="height:${ch}px" title="${h.comp} completed"></div>
+      <div class="bar fail" style="height:${fh}px" title="${h.fail} failed"></div>
+    </div>`;
+  }).join('');
+}
+
+// ─── Render ring ──────────────────────────────────────────────────────────────
+const RING_COLORS = {
+  COMPLETED:'#22c55e',RUNNING:'#3b8ef3',PENDING:'#f5a623',
+  FAILED:'#f43f5e',RETRYING:'#fb923c',CANCELLED:'#3d5068'
+};
+function renderRing(jobs) {
+  const counts = {};
+  jobs.forEach(j => { counts[j.status] = (counts[j.status]||0)+1; });
+  const total = jobs.length || 1;
+  const svg = document.getElementById('ring-svg');
+  const leg = document.getElementById('ring-legend');
+  const cx=60, cy=60, r=46, stroke=14;
+  const circ = 2*Math.PI*r;
+  let offset = 0;
+  const arcs = Object.entries(counts).map(([s,v]) => {
+    const pct = v/total;
+    const dash = pct*circ;
+    const arc = {status:s,count:v,dash,offset,color:RING_COLORS[s]||'#3d5068'};
+    offset += dash;
+    return arc;
+  });
+  svg.innerHTML = `
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1c2738" stroke-width="${stroke}"/>
+    ${arcs.map(a=>`
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none"
+        stroke="${a.color}" stroke-width="${stroke}"
+        stroke-dasharray="${a.dash} ${circ-a.dash}"
+        stroke-dashoffset="${circ/4 - a.offset}"
+        transform="rotate(-90 ${cx} ${cy})"/>
+    `).join('')}
+    <text x="${cx}" y="${cy+4}" text-anchor="middle" fill="#e2e8f0"
+      font-family="IBM Plex Mono" font-size="16" font-weight="700">${total}</text>
+  `;
+  leg.innerHTML = Object.entries(counts).map(([s,v])=>`
+    <div class="ring-item">
+      <div class="ring-dot" style="background:${RING_COLORS[s]||'#3d5068'}"></div>
+      <span>${s}</span>
+      <span class="ring-val">${v}</span>
+    </div>
+  `).join('');
+}
+
+// ─── Render workers ────────────────────────────────────────────────────────────
+function renderWorkers(workers) {
+  const grid  = document.getElementById('worker-grid');
+  const label = document.getElementById('worker-count-label');
+  const now   = Date.now()/1000;
+  const entries = Object.entries(workers);
+  label.textContent = `${entries.length} worker${entries.length!==1?'s':''}`;
+
+  if (!entries.length) {
+    grid.innerHTML = '<div class="empty">No workers connected</div>';
+    return;
+  }
+
+  // Sort by worker name
+  entries.sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}));
+
+  grid.innerHTML = entries.map(([id, info]) => {
+    const busy    = info.status && info.status.startsWith('running');
+    const age     = Math.round(now - (info.ts||0));
+    const alive   = age < 15;
+    const cls     = !alive ? 'stopped' : busy ? 'busy' : '';
+    const badgeCls= !alive ? 'stopped' : busy ? 'busy' : 'idle';
+    const badgeTx = !alive ? 'DEAD' : busy ? 'BUSY' : 'IDLE';
+    const jobInfo = busy && info.task_type
+      ? `<span style="color:var(--blue)">${TASK_ICON[info.task_type]||'⚙'} ${info.task_type}</span>`
+      : '<span style="color:var(--text3)">waiting for jobs</span>';
+    const bar = busy ? `<div class="worker-bar"><div class="worker-bar-fill"></div></div>` : '';
+    return `
+      <div class="worker-card ${cls}">
+        <div class="worker-top">
+          <span class="worker-name">${id}</span>
+          <span class="worker-badge ${badgeCls}">${badgeTx}</span>
+        </div>
+        <div class="worker-job">${jobInfo}</div>
+        <div class="worker-hb">heartbeat ${age}s ago</div>
+        ${bar}
+      </div>
+    `;
+  }).join('');
+}
+
+// ─── Render job table ──────────────────────────────────────────────────────────
+function renderJobs(jobs) {
+  allJobs = jobs;
+  const filtered = statusFilter==='ALL' ? jobs : jobs.filter(j=>j.status===statusFilter);
+  const tbody = document.getElementById('job-tbody');
+  const empty = document.getElementById('job-empty');
+  document.getElementById('job-count-label').textContent =
+    `${filtered.length} job${filtered.length!==1?'s':''}${statusFilter!=='ALL'?' (filtered)':''}`;
+
+  // Update filter buttons with counts
+  const counts = {};
+  jobs.forEach(j=>{ counts[j.status]=(counts[j.status]||0)+1; });
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    const f = btn.dataset.f;
+    const c = f==='ALL' ? jobs.length : (counts[f]||0);
+    btn.textContent = `${f}${c?` (${c})`:''}`;
+  });
+
+  if (!filtered.length) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = filtered.slice(0,100).map(job => {
+    const sel = job.job_id === selectedJobId;
+    const w   = job.worker_id || '—';
+    const el  = elapsed(job);
+    return `<tr class="${sel?'selected':''}" onclick="openDrawer('${job.job_id}')">
+      <td style="color:var(--text3)">${job.job_id.substring(0,12)}</td>
+      <td class="task-name">${TASK_ICON[job.task_type]||''} ${job.task_type}</td>
+      <td>${badge(job.status)}</td>
+      <td>${prioBadge(job.priority)}</td>
+      <td style="color:${job.retries>0?'var(--orange)':'var(--text3)'}">${job.retries}/${job.max_retries}</td>
+      <td style="color:${job.worker_id?'var(--cyan)':'var(--text3)'}">${w}</td>
+      <td>${el}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ─── Drawer ────────────────────────────────────────────────────────────────────
+function openDrawer(jobId) {
+  selectedJobId = jobId;
+  const job = allJobs.find(j=>j.job_id===jobId);
+  if (!job) return;
+  document.getElementById('drawer-overlay').style.display='flex';
+  document.getElementById('drawer-title').textContent =
+    `${TASK_ICON[job.task_type]||'⚙'} ${job.task_type}`;
+
+  const dur = job.finished_at && job.started_at
+    ? `${(job.finished_at-job.started_at).toFixed(2)}s` : '—';
+  const created = job.created_at ? new Date(job.created_at*1000).toLocaleTimeString() : '—';
+
+  document.getElementById('drawer-body').innerHTML = `
+    <div class="drawer-meta">
+      <div class="meta-cell"><div class="meta-key">Job ID</div><div class="meta-val" style="font-size:10px">${job.job_id}</div></div>
+      <div class="meta-cell"><div class="meta-key">Worker</div><div class="meta-val">${job.worker_id||'—'}</div></div>
+      <div class="meta-cell"><div class="meta-key">Duration</div><div class="meta-val">${dur}</div></div>
+      <div class="meta-cell"><div class="meta-key">Created</div><div class="meta-val">${created}</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      ${badge(job.status)} ${prioBadge(job.priority)}
+      <span class="badge" style="background:var(--border);color:var(--text3)">retries ${job.retries}/${job.max_retries}</span>
+    </div>
+    ${job.result ? `
+      <div class="drawer-section">
+        <div class="drawer-section-title">Result</div>
+        <div class="result-box">${JSON.stringify(job.result,null,2)}</div>
+      </div>` : ''}
+    ${job.error ? `
+      <div class="drawer-section">
+        <div class="drawer-section-title">Error</div>
+        <div class="error-box">${job.error}</div>
+      </div>` : ''}
+    <div class="drawer-section">
+      <div class="drawer-section-title">Execution Log</div>
+      <div class="log-box">
+        ${(job.logs||[]).length
+          ? (job.logs||[]).map(l=>{
+              const cls = l.includes('ERROR')||l.includes('FAIL')?'err':l.includes('Completed')||l.includes('approved')||l.includes('delivered')?'ok':l.includes('Retry')||l.includes('WARNING')?'warn':'';
+              return `<div class="log-line ${cls}">${l}</div>`;
+            }).join('')
+          : '<div class="log-line" style="color:var(--text3)">No logs yet</div>'}
+      </div>
+    </div>
+  `;
+}
+
+function closeDrawer(e) {
+  if (e.target===document.getElementById('drawer-overlay')) {
+    document.getElementById('drawer-overlay').style.display='none';
+    selectedJobId=null;
+  }
+}
+
+// ─── Connection indicator ──────────────────────────────────────────────────────
+function setConn(live) {
+  const dot   = document.getElementById('conn-dot');
+  const label = document.getElementById('conn-label');
+  dot.className   = `conn-dot ${live?'live':'demo'}`;
+  label.textContent = live ? 'Live' : 'Demo mode';
+}
+
+// ─── Priority buttons ──────────────────────────────────────────────────────────
+document.querySelectorAll('.prio-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedPrio = +btn.dataset.p;
+    document.querySelectorAll('.prio-btn').forEach(b => {
+      b.className = `prio-btn${b===btn?` active-${selectedPrio}`:''}`;
+    });
+  });
+});
+
+// ─── Filter buttons ────────────────────────────────────────────────────────────
+document.getElementById('filter-bar').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  statusFilter = btn.dataset.f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active',b===btn));
+  renderJobs(allJobs);
+});
+
+// ─── Submit ────────────────────────────────────────────────────────────────────
+async function submitJob(type, payload, priority) {
+  try {
+    const res = await fetch(`${API}/jobs`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({task_type:type, payload, priority, max_retries:3}),
+    });
+    const data = await res.json();
+    return {ok:true, id:data.job_id?.substring(0,12)};
+  } catch {
+    return {ok:false};
+  }
+}
+
+function showFeedback(ok, msg) {
+  const el = document.getElementById('submit-feedback');
+  el.style.display = '';
+  el.className = `submit-feedback ${ok?'ok':'err'}`;
+  el.textContent = ok ? `✓ Queued: ${msg}` : '✗ API unreachable (demo mode)';
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.style.display='none', 3000);
+}
+
+document.getElementById('btn-submit').addEventListener('click', async () => {
+  const type = document.getElementById('task-type').value;
+  const res  = await submitJob(type, PRESETS[type], selectedPrio);
+  showFeedback(res.ok, res.id);
+});
+
+document.getElementById('btn-batch').addEventListener('click', async () => {
+  const batch = [
+    {type:'process_payment',   payload:{amount:299.99,card:'****4242'}, priority:4},
+    {type:'send_email',         payload:{to:'a@b.com',subject:'Confirm'}, priority:3},
+    {type:'send_email',         payload:{to:'c@d.com',subject:'Receipt'}, priority:3},
+    {type:'generate_report',    payload:{report_type:'sales',rows:1000}, priority:2},
+    {type:'send_notification',  payload:{user_id:'u1',platform:'android'}, priority:2},
+  ];
+  for (const b of batch) {
+    await submitJob(b.type, b.payload, b.priority);
+    await new Promise(r=>setTimeout(r,80));
+  }
+  showFeedback(true, '5 jobs');
+});
+
+// ─── Main poll loop ────────────────────────────────────────────────────────────
+async function poll() {
+  const data = await fetchAll();
+  setConn(!isMock);
+  pushHistory(data.stats);
+  const workerEntries = Object.entries(data.workers||{});
+  const now = Date.now()/1000;
+  const alive = workerEntries.filter(([,w])=>(now-(w.ts||0))<15);
+  renderStats(data.stats, alive.length);
+  renderBarChart();
+  renderRing(data.jobs||[]);
+  renderWorkers(data.workers||{});
+  renderJobs(data.jobs||[]);
+  document.getElementById('last-poll').textContent =
+    `updated ${new Date().toLocaleTimeString()}`;
+}
+
+poll();
+setInterval(poll, POLL_MS);
+</script>
+</body>
+</html>
